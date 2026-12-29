@@ -1,4 +1,3 @@
-
 #ifndef BLUR_H
 #define BLUR_H
 
@@ -6,12 +5,7 @@
 
 void BlurInit(void);
 
-void BlurRenderItem(
-    Camera3D camera,
-    Model model,
-    Vector3 position,
-    float scale
-);
+void BlurRenderItem(Camera3D camera, Model model, Vector3 position, float scale);
 
 void BlurDraw(int destinationWidth, int destinationHeight);
 

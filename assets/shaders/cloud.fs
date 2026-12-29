@@ -12,6 +12,8 @@ uniform float cameraFov;
 uniform float aspectRatio;
 uniform float cloudBaseY;
 uniform float cloudTopY;
+uniform vec3 sunDirection;
+uniform float sunAngularRadius;
 
 float hash21(vec2 p)
 {
@@ -80,8 +82,18 @@ void main()
     float horizon = smoothstep(ridge - 0.008, ridge + 0.008,
                             rayDirection.y);
 
-    vec3 distantLand = vec3(0.31, 0.39, 0.37);
+    vec3 distantLand = vec3(1.0);
     sky = mix(distantLand, sky, horizon);
+
+    float sunAlignment = dot(rayDirection, normalize(sunDirection));
+    float sunAngle = acos(clamp(sunAlignment, -1.0, 1.0));
+    float sunDisk = 1.0 - smoothstep(sunAngularRadius * 0.92,
+                                     sunAngularRadius * 1.08,
+                                     sunAngle);
+    float sunGlow = exp(-sunAngle * sunAngle /
+                        max(sunAngularRadius * sunAngularRadius * 8.0, 0.000001)) * 0.22;
+    vec3 sunColor = vec3(1.0, 0.68, 0.32);
+    sky = mix(sky, sunColor, clamp(sunDisk + sunGlow, 0.0, 1.0));
 
     float enterDistance = 0.0;
     float exitDistance = 0.0;

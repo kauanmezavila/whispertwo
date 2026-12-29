@@ -8,7 +8,6 @@ out vec4 finalColor;
 uniform sampler2D texture0;
 uniform float time;
 
-// Pseudo-random
 float hash(float n)
 {
     return fract(sin(n) * 43758.5453);
@@ -29,15 +28,12 @@ void main()
 
     float t = time;
 
-    // Timing
     float transition = smoothstep(0.0, 2.0, t);
     float bloodPhase = smoothstep(1.5, 3.5, t);
     float glitchPhase = smoothstep(4.0, 4.3, t);
 
-    // Original image
     vec4 original = texture(texture0, uv);
 
-    // Grayscale
     float gray = dot(
         original.rgb,
         vec3(0.299, 0.587, 0.114)
@@ -45,10 +41,8 @@ void main()
 
     vec3 bw = vec3(gray);
 
-    // Red transition
     vec3 red = vec3(0.75, 0.015, 0.025);
 
-    // Dripping effect
     float columns = 35.0;
 
     float column = floor(uv.x * columns);
@@ -69,7 +63,6 @@ void main()
         dripLength - drip
     );
 
-    // Irregular vertical streaks
     float streak = smoothstep(
         0.025,
         0.0,
@@ -78,7 +71,6 @@ void main()
 
     float blood = streak * dripMask;
 
-    // Blood takes over the image
     vec3 bloodColor = mix(
         red,
         vec3(0.12, 0.0, 0.008),
@@ -87,14 +79,12 @@ void main()
 
     vec3 result = mix(bw, bloodColor, bloodPhase);
 
-    // Red tint transition
     result = mix(
         result,
         result * 0.25 + red * 0.75,
         transition
     );
 
-    // GLITCH
     float glitchNoise = hash(floor(t * 18.0));
 
     float glitchActive =
@@ -108,7 +98,6 @@ void main()
 
     glitchUV.x += glitchOffset;
 
-    // RGB separation
     float r = texture(
         texture0,
         glitchUV + vec2(0.012 * glitchActive, 0.0)
@@ -126,7 +115,6 @@ void main()
 
     vec3 glitchRGB = vec3(r, g, b);
 
-    // Horizontal digital noise
     float horizontalNoise = step(
         0.94,
         hash(floor(uv.y * 120.0 + t * 50.0))
@@ -134,7 +122,6 @@ void main()
 
     glitchRGB += horizontalNoise * glitchActive * 0.35;
 
-    // Blend glitch into final image
     result = mix(
         result,
         glitchRGB,

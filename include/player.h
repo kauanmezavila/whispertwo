@@ -3,8 +3,7 @@
 
 #include "raylib.h"
 
-typedef struct
-{
+typedef struct {
     Camera3D camera;
     float speed;
     Vector2 velocity;

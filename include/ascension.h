@@ -6,8 +6,7 @@
 
 #define ASCENSION_DURATION 20.0f
 
-typedef struct Ascension
-{
+typedef struct Ascension {
     Shader shader;
     int progressLocation;
     int timeLocation;
@@ -22,11 +21,9 @@ typedef struct Ascension
 } Ascension;
 
 void InitAscension(Ascension *ascension);
-void StartAscension(Ascension *ascension, Vector3 playerPosition,
-                    Vector3 sunPosition);
+void StartAscension(Ascension *ascension, Vector3 playerPosition, Vector3 sunPosition);
 void UpdateAscension(Ascension *ascension, float deltaTime);
-void DrawAscension(Ascension *ascension, Texture2D source,
-                   Rectangle destination);
+void DrawAscension(Ascension *ascension, Texture2D source, Rectangle destination);
 void UnloadAscension(Ascension *ascension);
 
 #endif

@@ -7,16 +7,14 @@
 
 #define ENEMY_MAX_COUNT 24
 
-typedef enum EnemyState
-{
+typedef enum EnemyState {
     ENEMY_STATE_PATROL = 0,
     ENEMY_STATE_INVESTIGATE,
     ENEMY_STATE_CHASE,
     ENEMY_STATE_ATTACK
 } EnemyState;
 
-typedef enum EnemyEvent
-{
+typedef enum EnemyEvent {
     ENEMY_EVENT_SPAWNED = 1u << 0,
     ENEMY_EVENT_SPOTTED_PLAYER = 1u << 1,
     ENEMY_EVENT_LOST_PLAYER = 1u << 2,
@@ -27,8 +25,7 @@ typedef enum EnemyEvent
     ENEMY_EVENT_DIED = 1u << 7
 } EnemyEvent;
 
-typedef struct Enemy
-{
+typedef struct Enemy {
     bool active;
     bool alive;
     bool dying;
@@ -61,8 +58,7 @@ typedef struct Enemy
     double lastDamageTime;
 } Enemy;
 
-typedef struct EnemySystem
-{
+typedef struct EnemySystem {
     Enemy enemies[ENEMY_MAX_COUNT];
     Model model;
     ModelAnimation *animations;
@@ -77,6 +73,8 @@ typedef struct EnemySystem
     double nextSpawnTime;
     float frenzyIntensity;
     bool frenzyMode;
+    bool initialSpawnPending;
+    bool initialSpawnTimerStarted;
     bool initialized;
 } EnemySystem;
 
@@ -84,7 +82,7 @@ void EnemySystemInit(EnemySystem *system, Vector3 playerPosition);
 void EnemySystemSetFrenzyIntensity(EnemySystem *system, float intensity);
 void EnemySystemSetFrenzy(EnemySystem *system, bool enabled);
 void EnemySystemUpdate(EnemySystem *system, const Player *player, bool playerFired);
-void EnemySystemDraw(EnemySystem *system);
+void EnemySystemDraw(EnemySystem *system, Vector3 cameraPosition, bool snowstormFog);
 void EnemySystemUnload(EnemySystem *system);
 
 int EnemySystemCapacity(void);

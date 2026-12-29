@@ -6,6 +6,7 @@
 
 void WorldInit(void);
 void WorldUpdate(Vector3 playerPosition);
+void WorldSetSnowstormFog(Vector3 cameraPosition, bool enabled);
 void WorldDraw(void);
 void WorldUnload(void);
 

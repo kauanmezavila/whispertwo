@@ -7,6 +7,10 @@ project(Whispers
     LANGUAGES C
 )
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBVLC REQUIRED IMPORTED_TARGET libvlc)
+find_package(Threads REQUIRED)
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
@@ -40,6 +44,7 @@ add_executable(whispers
     src/render/blur.c
     src/render/ascension.c
     src/ui/dialogue.c
+    src/video/video.c
     src/weapon/weapon.c
     src/enemy/enemy.c
 )
@@ -52,6 +57,8 @@ target_include_directories(whispers
 target_link_libraries(whispers
     PRIVATE
         raylib
+        Threads::Threads
+        PkgConfig::LIBVLC
 )
 
 add_custom_command(TARGET whispers POST_BUILD

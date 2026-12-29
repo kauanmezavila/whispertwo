@@ -1,0 +1,10 @@
+{
+    "editor.formatOnSave": true,
+
+    "[c]": {
+        "editor.defaultFormatter": "arvtekearn.clang-format-maintained"
+    },
+    "[cpp]": {
+        "editor.defaultFormatter": "arvtekearn.clang-format-maintained"
+    }
+}

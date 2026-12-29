@@ -1,13 +1,12 @@
-#include "raylib.h"
 #include "dialogue.h"
+#include "raylib.h"
 
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct SayMessage
-{
+typedef struct SayMessage {
     struct SayMessage *next;
     char text[];
 } SayMessage;
@@ -19,16 +18,13 @@ static double activeUntil;
 
 #define SAY_DISPLAY_SECONDS 5.0
 
-static void CopyString(char *destination, size_t capacity, const char *source)
-{
+static void CopyString(char *destination, size_t capacity, const char *source) {
     if (capacity == 0)
         return;
     snprintf(destination, capacity, "%s", source);
 }
 
-static void AppendLine(char *output, size_t capacity, size_t *length,
-                       const char *line)
-{
+static void AppendLine(char *output, size_t capacity, size_t *length, const char *line) {
     size_t lineLength = strlen(line);
     if (*length > 0 && *length + 1 < capacity)
         output[(*length)++] = '\n';
@@ -41,8 +37,7 @@ static void AppendLine(char *output, size_t capacity, size_t *length,
     output[*length] = '\0';
 }
 
-void say(const char *text)
-{
+void say(const char *text) {
     if (text == NULL || text[0] == '\0')
         return;
 
@@ -61,17 +56,14 @@ void say(const char *text)
     queueTail = message;
 }
 
-void DrawSay(void)
-{
+void DrawSay(void) {
     double now = GetTime();
-    if (activeMessage != NULL && now >= activeUntil)
-    {
+    if (activeMessage != NULL && now >= activeUntil) {
         free(activeMessage);
         activeMessage = NULL;
     }
 
-    if (activeMessage == NULL && queueHead != NULL)
-    {
+    if (activeMessage == NULL && queueHead != NULL) {
         activeMessage = queueHead;
         queueHead = queueHead->next;
         if (queueHead == NULL)
@@ -94,15 +86,12 @@ void DrawSay(void)
     size_t lineLength = 0;
     const char *cursor = activeMessage->text;
 
-    while (*cursor != '\0' && outputLength + 2 < sizeof(wrapped))
-    {
+    while (*cursor != '\0' && outputLength + 2 < sizeof(wrapped)) {
         while (*cursor == ' ' || *cursor == '\t' || *cursor == '\r')
             cursor++;
 
-        if (*cursor == '\n')
-        {
-            if (lineLength > 0)
-            {
+        if (*cursor == '\n') {
+            if (lineLength > 0) {
                 AppendLine(wrapped, sizeof(wrapped), &outputLength, line);
                 line[0] = '\0';
                 lineLength = 0;
@@ -114,8 +103,8 @@ void DrawSay(void)
             break;
 
         size_t wordLength = 0;
-        while (*cursor != '\0' && *cursor != ' ' && *cursor != '\t' &&
-               *cursor != '\r' && *cursor != '\n' && wordLength + 1 < sizeof(word))
+        while (*cursor != '\0' && *cursor != ' ' && *cursor != '\t' && *cursor != '\r' &&
+               *cursor != '\n' && wordLength + 1 < sizeof(word))
             word[wordLength++] = *cursor++;
         word[wordLength] = '\0';
         if (wordLength == 0)
@@ -127,14 +116,11 @@ void DrawSay(void)
         else
             CopyString(candidate, sizeof(candidate), word);
 
-        if (lineLength > 0 && MeasureText(candidate, fontSize) > (int)maxTextWidth)
-        {
+        if (lineLength > 0 && MeasureText(candidate, fontSize) > (int)maxTextWidth) {
             AppendLine(wrapped, sizeof(wrapped), &outputLength, line);
             CopyString(line, sizeof(line), word);
             lineLength = strlen(line);
-        }
-        else
-        {
+        } else {
             CopyString(line, sizeof(line), candidate);
             lineLength = strlen(line);
         }
@@ -152,12 +138,10 @@ void DrawSay(void)
     const int y = screenHeight - textHeight - (int)(screenHeight * 0.08f);
 
     const char *lineStart = wrapped;
-    for (int lineIndex = 0; lineIndex < lineCount; lineIndex++)
-    {
+    for (int lineIndex = 0; lineIndex < lineCount; lineIndex++) {
         const char *lineEnd = strchr(lineStart, '\n');
-        size_t currentLineLength = lineEnd != NULL
-                                       ? (size_t)(lineEnd - lineStart)
-                                       : strlen(lineStart);
+        size_t currentLineLength =
+            lineEnd != NULL ? (size_t)(lineEnd - lineStart) : strlen(lineStart);
         char currentLine[1024];
         if (currentLineLength >= sizeof(currentLine))
             currentLineLength = sizeof(currentLine) - 1;
@@ -165,22 +149,20 @@ void DrawSay(void)
         currentLine[currentLineLength] = '\0';
 
         int x = (screenWidth - MeasureText(currentLine, fontSize)) / 2;
-        DrawText(currentLine, x, y + (int)(lineIndex * lineHeight),
-                 fontSize, (Color){245, 242, 232, 255});
+        DrawText(currentLine, x, y + (int)(lineIndex * lineHeight), fontSize,
+                 (Color){245, 242, 232, 255});
         if (lineEnd == NULL)
             break;
         lineStart = lineEnd + 1;
     }
 }
 
-void ClearSayQueue(void)
-{
+void ClearSayQueue(void) {
     free(activeMessage);
     activeMessage = NULL;
 
     SayMessage *message = queueHead;
-    while (message != NULL)
-    {
+    while (message != NULL) {
         SayMessage *next = message->next;
         free(message);
         message = next;

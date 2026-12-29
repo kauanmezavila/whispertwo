@@ -4,8 +4,7 @@
 #include "raylib.h"
 #include <stdbool.h>
 
-typedef struct Weapon
-{
+typedef struct Weapon {
     Texture2D sprite;
     Texture2D spriteShot;
     Texture2D machineGunSprite;

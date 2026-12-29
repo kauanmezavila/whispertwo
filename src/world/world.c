@@ -1,6 +1,6 @@
+#include "world.h"
 #include "raylib.h"
 #include "raymath.h"
-#include "world.h"
 
 #include <math.h>
 #include <stdbool.h>
@@ -12,18 +12,18 @@
 
 #define VIEW_RADIUS 16
 #define GRID_SIZE (VIEW_RADIUS * 2 + 1)
+#define SNOWSTORM_RENDER_DISTANCE 88.0f
 
 #define TEXTURE_TILE_SIZE 8.0f
 
-#define TERRAIN_BASE_R 205
-#define TERRAIN_BASE_G 210
-#define TERRAIN_BASE_B 175
+#define TERRAIN_BASE_R 255
+#define TERRAIN_BASE_G 255
+#define TERRAIN_BASE_B 255
 
 #define LIGHT_STRENGTH 0.32f
 #define AMBIENT_LIGHT 0.68f
 
-typedef struct TerrainChunk
-{
+typedef struct TerrainChunk {
     int chunkX;
     int chunkZ;
 
@@ -43,13 +43,14 @@ static Texture2D terrainTexture = {0};
 static Shader terrainShader = {0};
 static Image terrainHeightmap = {0};
 static bool terrainHeightmapReady = false;
+static Vector3 snowstormFogCameraPosition = {0};
+static bool snowstormFogEnabled = false;
+static int terrainFogCameraLocation = -1;
+static int terrainFogEnabledLocation = -1;
 
-static float ProceduralTerrainHeight(float worldX, float worldZ)
-{
+static float ProceduralTerrainHeight(float worldX, float worldZ) {
 
-    float zone =
-        sinf(worldX * 0.012f + 1.3f) *
-        cosf(worldZ * 0.0009f + 0.7f);
+    float zone = sinf(worldX * 0.012f + 1.3f) * cosf(worldZ * 0.0009f + 0.7f);
 
     zone = (zone + 1.0f) * 0.5f;
 
@@ -57,21 +58,16 @@ static float ProceduralTerrainHeight(float worldX, float worldZ)
 
     float relief = 0.0f;
 
-    relief +=
-        sinf(worldX * 0.05f) *
-        cosf(worldZ * 0.05f) * 8.0f;
+    relief += sinf(worldX * 0.05f) * cosf(worldZ * 0.05f) * 8.0f;
 
-    relief +=
-        sinf(worldX * 0.15f + worldZ * 0.1f) * 2.0f;
+    relief += sinf(worldX * 0.15f + worldZ * 0.1f) * 2.0f;
 
-    float detail =
-        cosf(worldZ * 0.12f + worldX * 0.09f) * 0.35f;
+    float detail = cosf(worldZ * 0.12f + worldX * 0.09f) * 0.35f;
 
     return (relief + detail) * zone;
 }
 
-static float TerrainHeightFromMap(float worldX, float worldZ)
-{
+static float TerrainHeightFromMap(float worldX, float worldZ) {
     const float mapWorldSize = HEIGHTMAP_CHUNK_SPAN * CHUNK_SIZE;
     float u = worldX / mapWorldSize + 0.5f;
     float v = worldZ / mapWorldSize + 0.5f;
@@ -96,56 +92,46 @@ static float TerrainHeightFromMap(float worldX, float worldZ)
     float bottom = h01 + (h11 - h01) * tx;
     float height = top + (bottom - top) * tz;
 
-    // Fade the height to the same baseline at each tile edge so repeats join smoothly.
     const float seamWidth = 0.02f;
-    float edgeDistance = fminf(fminf(u, 1.0f - u),
-                               fminf(v, 1.0f - v));
+    float edgeDistance = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v));
     float fade = Clamp(edgeDistance / seamWidth, 0.0f, 1.0f);
     fade = fade * fade * (3.0f - 2.0f * fade);
 
     return (height - 0.5f) * HEIGHTMAP_HEIGHT_SCALE * fade;
 }
 
-static float TerrainHeight(float worldX, float worldZ)
-{
+static float TerrainHeight(float worldX, float worldZ) {
     if (terrainHeightmapReady)
         return TerrainHeightFromMap(worldX, worldZ);
 
     return ProceduralTerrainHeight(worldX, worldZ);
 }
 
-float WorldGetHeight(float x, float z)
-{
+float WorldGetHeight(float x, float z) {
     return TerrainHeight(x, z);
 }
 
-bool WorldRaycastTerrain(Ray ray, float maxDistance, Vector3 *hitPoint)
-{
+bool WorldRaycastTerrain(Ray ray, float maxDistance, Vector3 *hitPoint) {
     const float stepSize = 0.5f;
     float previousDistance = 0.0f;
     float previousGap = ray.position.y - TerrainHeight(ray.position.x, ray.position.z);
 
-    if (previousGap <= 0.0f)
-    {
+    if (previousGap <= 0.0f) {
         if (hitPoint != NULL)
             *hitPoint = ray.position;
         return true;
     }
 
-    for (float distance = stepSize; distance <= maxDistance; distance += stepSize)
-    {
+    for (float distance = stepSize; distance <= maxDistance; distance += stepSize) {
         Vector3 point = Vector3Add(ray.position, Vector3Scale(ray.direction, distance));
         float gap = point.y - TerrainHeight(point.x, point.z);
 
-        if (gap <= 0.0f && previousGap > 0.0f)
-        {
+        if (gap <= 0.0f && previousGap > 0.0f) {
             float low = previousDistance;
             float high = distance;
-            for (int iteration = 0; iteration < 8; iteration++)
-            {
+            for (int iteration = 0; iteration < 8; iteration++) {
                 float middle = (low + high) * 0.5f;
-                Vector3 sample = Vector3Add(ray.position,
-                                            Vector3Scale(ray.direction, middle));
+                Vector3 sample = Vector3Add(ray.position, Vector3Scale(ray.direction, middle));
                 float sampleGap = sample.y - TerrainHeight(sample.x, sample.z);
                 if (sampleGap > 0.0f)
                     low = middle;
@@ -154,8 +140,7 @@ bool WorldRaycastTerrain(Ray ray, float maxDistance, Vector3 *hitPoint)
             }
 
             if (hitPoint != NULL)
-                *hitPoint = Vector3Add(ray.position,
-                                       Vector3Scale(ray.direction, high));
+                *hitPoint = Vector3Add(ray.position, Vector3Scale(ray.direction, high));
             return true;
         }
 
@@ -166,17 +151,13 @@ bool WorldRaycastTerrain(Ray ray, float maxDistance, Vector3 *hitPoint)
     return false;
 }
 
-static int PositiveModulo(int value, int divisor)
-{
+static int PositiveModulo(int value, int divisor) {
     int remainder = value % divisor;
 
-    return remainder < 0
-               ? remainder + divisor
-               : remainder;
+    return remainder < 0 ? remainder + divisor : remainder;
 }
 
-static void FreeMeshMemory(Mesh *mesh)
-{
+static void FreeMeshMemory(Mesh *mesh) {
     if (mesh->vertices)
         MemFree(mesh->vertices);
 
@@ -195,8 +176,7 @@ static void FreeMeshMemory(Mesh *mesh)
     mesh->colors = NULL;
 }
 
-static void UnloadTerrainChunk(TerrainChunk *chunk)
-{
+static void UnloadTerrainChunk(TerrainChunk *chunk) {
     if (!chunk->loaded)
         return;
 
@@ -205,27 +185,14 @@ static void UnloadTerrainChunk(TerrainChunk *chunk)
     *chunk = (TerrainChunk){0};
 }
 
-static void AddTriangle(
-    Mesh *mesh,
-    int *vertexIndex,
-    Vector3 a,
-    Vector3 b,
-    Vector3 c,
-    Vector3 normalA,
-    Vector3 normalB,
-    Vector3 normalC,
-    float originX,
-    float originZ,
-    Vector3 lightDirection)
-{
+static void AddTriangle(Mesh *mesh, int *vertexIndex, Vector3 a, Vector3 b, Vector3 c,
+                        Vector3 normalA, Vector3 normalB, Vector3 normalC, float originX,
+                        float originZ, Vector3 lightDirection) {
 
-    Vector3 vertices[3] = {
-        a, b, c};
-    Vector3 normals[3] = {
-        normalA, normalB, normalC};
+    Vector3 vertices[3] = {a, b, c};
+    Vector3 normals[3] = {normalA, normalB, normalC};
 
-    for (int i = 0; i < 3; i++)
-    {
+    for (int i = 0; i < 3; i++) {
         int vertex = (*vertexIndex)++;
 
         Vector3 position = vertices[i];
@@ -237,11 +204,9 @@ static void AddTriangle(
             light = 0.0f;
 
         float brightness = AMBIENT_LIGHT + LIGHT_STRENGTH * light;
-        Color color = {
-            (unsigned char)(TERRAIN_BASE_R * brightness),
-            (unsigned char)(TERRAIN_BASE_G * brightness),
-            (unsigned char)(TERRAIN_BASE_B * brightness),
-            255};
+        Color color = {(unsigned char)(TERRAIN_BASE_R * brightness),
+                       (unsigned char)(TERRAIN_BASE_G * brightness),
+                       (unsigned char)(TERRAIN_BASE_B * brightness), 255};
 
         mesh->vertices[vertex * 3 + 0] = position.x;
         mesh->vertices[vertex * 3 + 1] = position.y;
@@ -256,20 +221,16 @@ static void AddTriangle(
         mesh->colors[vertex * 4 + 2] = color.b;
         mesh->colors[vertex * 4 + 3] = color.a;
 
-        mesh->texcoords[vertex * 2 + 0] =
-            (originX + position.x) / TEXTURE_TILE_SIZE;
+        mesh->texcoords[vertex * 2 + 0] = (originX + position.x) / TEXTURE_TILE_SIZE;
 
-        mesh->texcoords[vertex * 2 + 1] =
-            (originZ + position.z) / TEXTURE_TILE_SIZE;
+        mesh->texcoords[vertex * 2 + 1] = (originZ + position.z) / TEXTURE_TILE_SIZE;
     }
 }
 
-static bool CreateChunkMesh(TerrainChunk *chunk)
-{
+static bool CreateChunkMesh(TerrainChunk *chunk) {
     const int resolution = CHUNK_SIZE + 1;
 
-    const int quadCount =
-        CHUNK_SIZE * CHUNK_SIZE;
+    const int quadCount = CHUNK_SIZE * CHUNK_SIZE;
 
     const int vertexCount = quadCount * 6;
 
@@ -278,26 +239,16 @@ static bool CreateChunkMesh(TerrainChunk *chunk)
     mesh.vertexCount = vertexCount;
     mesh.triangleCount = quadCount * 2;
 
-    mesh.vertices = MemAlloc(
-        vertexCount * 3 * sizeof(float));
+    mesh.vertices = MemAlloc(vertexCount * 3 * sizeof(float));
 
-    mesh.normals = MemAlloc(
-        vertexCount * 3 * sizeof(float));
+    mesh.normals = MemAlloc(vertexCount * 3 * sizeof(float));
 
-    mesh.texcoords = MemAlloc(
-        vertexCount * 2 * sizeof(float));
+    mesh.texcoords = MemAlloc(vertexCount * 2 * sizeof(float));
 
-    mesh.colors = MemAlloc(
-        vertexCount * 4 * sizeof(unsigned char));
+    mesh.colors = MemAlloc(vertexCount * 4 * sizeof(unsigned char));
 
-    if (!mesh.vertices ||
-        !mesh.normals ||
-        !mesh.texcoords ||
-        !mesh.colors)
-    {
-        TraceLog(
-            LOG_ERROR,
-            "Failed to allocate chunk memory.");
+    if (!mesh.vertices || !mesh.normals || !mesh.texcoords || !mesh.colors) {
+        TraceLog(LOG_ERROR, "Failed to allocate chunk memory.");
 
         FreeMeshMemory(&mesh);
         return false;
@@ -306,99 +257,52 @@ static bool CreateChunkMesh(TerrainChunk *chunk)
     float heights[CHUNK_SIZE + 3][CHUNK_SIZE + 3];
     Vector3 normals[CHUNK_SIZE + 1][CHUNK_SIZE + 1];
 
-    float originX =
-        (float)(chunk->chunkX * CHUNK_SIZE);
+    float originX = (float)(chunk->chunkX * CHUNK_SIZE);
 
-    float originZ =
-        (float)(chunk->chunkZ * CHUNK_SIZE);
+    float originZ = (float)(chunk->chunkZ * CHUNK_SIZE);
 
-    for (int x = -1; x <= CHUNK_SIZE + 1; x++)
-    {
-        for (int z = -1; z <= CHUNK_SIZE + 1; z++)
-        {
+    for (int x = -1; x <= CHUNK_SIZE + 1; x++) {
+        for (int z = -1; z <= CHUNK_SIZE + 1; z++) {
             float worldX = originX + x;
             float worldZ = originZ + z;
 
-            heights[x + 1][z + 1] = TerrainHeight(
-                worldX,
-                worldZ);
+            heights[x + 1][z + 1] = TerrainHeight(worldX, worldZ);
         }
     }
 
-    for (int x = 0; x < resolution; x++)
-    {
-        for (int z = 0; z < resolution; z++)
-        {
-            float slopeX = (heights[x + 2][z + 1] -
-                            heights[x][z + 1]) *
-                           0.5f;
-            float slopeZ = (heights[x + 1][z + 2] -
-                            heights[x + 1][z]) *
-                           0.5f;
-            normals[x][z] = Vector3Normalize(
-                (Vector3){-slopeX, 1.0f, -slopeZ});
+    for (int x = 0; x < resolution; x++) {
+        for (int z = 0; z < resolution; z++) {
+            float slopeX = (heights[x + 2][z + 1] - heights[x][z + 1]) * 0.5f;
+            float slopeZ = (heights[x + 1][z + 2] - heights[x + 1][z]) * 0.5f;
+            normals[x][z] = Vector3Normalize((Vector3){-slopeX, 1.0f, -slopeZ});
         }
     }
 
-    Vector3 lightDirection = Vector3Normalize(
-        (Vector3){0.5f, 1.0f, 0.3f});
+    Vector3 lightDirection = Vector3Normalize((Vector3){0.5f, 1.0f, 0.3f});
 
     int vertexIndex = 0;
 
-    for (int x = 0; x < CHUNK_SIZE; x++)
-    {
-        for (int z = 0; z < CHUNK_SIZE; z++)
-        {
+    for (int x = 0; x < CHUNK_SIZE; x++) {
+        for (int z = 0; z < CHUNK_SIZE; z++) {
 
-            Vector3 a = {
-                (float)x,
-                heights[x + 1][z + 1],
-                (float)z};
+            Vector3 a = {(float)x, heights[x + 1][z + 1], (float)z};
 
-            Vector3 b = {
-                (float)x + 1.0f,
-                heights[x + 2][z + 1],
-                (float)z};
+            Vector3 b = {(float)x + 1.0f, heights[x + 2][z + 1], (float)z};
 
-            Vector3 c = {
-                (float)x,
-                heights[x + 1][z + 2],
-                (float)z + 1.0f};
+            Vector3 c = {(float)x, heights[x + 1][z + 2], (float)z + 1.0f};
 
-            Vector3 d = {
-                (float)x + 1.0f,
-                heights[x + 2][z + 2],
-                (float)z + 1.0f};
+            Vector3 d = {(float)x + 1.0f, heights[x + 2][z + 2], (float)z + 1.0f};
 
-            AddTriangle(
-                &mesh,
-                &vertexIndex,
-                a, c, b,
-                normals[x][z],
-                normals[x][z + 1],
-                normals[x + 1][z],
-                originX,
-                originZ,
-                lightDirection);
+            AddTriangle(&mesh, &vertexIndex, a, c, b, normals[x][z], normals[x][z + 1],
+                        normals[x + 1][z], originX, originZ, lightDirection);
 
-            AddTriangle(
-                &mesh,
-                &vertexIndex,
-                b, c, d,
-                normals[x + 1][z],
-                normals[x][z + 1],
-                normals[x + 1][z + 1],
-                originX,
-                originZ,
-                lightDirection);
+            AddTriangle(&mesh, &vertexIndex, b, c, d, normals[x + 1][z], normals[x][z + 1],
+                        normals[x + 1][z + 1], originX, originZ, lightDirection);
         }
     }
 
-    if (vertexIndex != vertexCount)
-    {
-        TraceLog(
-            LOG_ERROR,
-            "Invalid chunk vertex count.");
+    if (vertexIndex != vertexCount) {
+        TraceLog(LOG_ERROR, "Invalid chunk vertex count.");
 
         FreeMeshMemory(&mesh);
         return false;
@@ -412,8 +316,7 @@ static bool CreateChunkMesh(TerrainChunk *chunk)
     return true;
 }
 
-static bool CreateChunk(int chunkX, int chunkZ)
-{
+static bool CreateChunk(int chunkX, int chunkZ) {
     int slotX = PositiveModulo(chunkX, GRID_SIZE);
     int slotZ = PositiveModulo(chunkZ, GRID_SIZE);
 
@@ -424,90 +327,62 @@ static bool CreateChunk(int chunkX, int chunkZ)
     chunk->chunkX = chunkX;
     chunk->chunkZ = chunkZ;
 
-    if (!CreateChunkMesh(chunk))
-    {
+    if (!CreateChunkMesh(chunk)) {
         *chunk = (TerrainChunk){0};
         return false;
     }
 
-    TraceLog(
-        LOG_INFO,
-        "Chunk created: %d, %d",
-        chunkX,
-        chunkZ);
+    TraceLog(LOG_INFO, "Chunk created: %d, %d", chunkX, chunkZ);
 
     return true;
 }
 
-void WorldInit(void)
-{
+void WorldInit(void) {
     if (worldReady)
         return;
 
     terrainMaterial = LoadMaterialDefault();
 
-    if (terrainMaterial.maps == NULL)
-    {
+    if (terrainMaterial.maps == NULL) {
         TraceLog(LOG_ERROR, "Failed to create material.");
         return;
     }
 
     terrainHeightmap = LoadImage("assets/terrain-heightmap.png");
-    if (terrainHeightmap.data != NULL)
-    {
+    if (terrainHeightmap.data != NULL) {
         ImageFormat(&terrainHeightmap, PIXELFORMAT_UNCOMPRESSED_GRAYSCALE);
         terrainHeightmapReady = true;
         TraceLog(LOG_INFO, "Terrain heightmap loaded: %d x %d; covering %g chunks.",
                  terrainHeightmap.width, terrainHeightmap.height,
                  HEIGHTMAP_CHUNK_SPAN * HEIGHTMAP_CHUNK_SPAN);
-    }
-    else
-    {
+    } else {
         TraceLog(LOG_WARNING, "Terrain heightmap not found; using procedural terrain.");
     }
 
-    terrainTexture = LoadTexture(
-        "assets/textures/ground.png");
+    terrainTexture = LoadTexture("assets/textures/ground.png");
 
-    if (terrainTexture.id != 0)
-    {
+    if (terrainTexture.id != 0) {
         GenTextureMipmaps(&terrainTexture);
 
-        SetTextureFilter(
-            terrainTexture,
-            TEXTURE_FILTER_TRILINEAR);
+        SetTextureFilter(terrainTexture, TEXTURE_FILTER_TRILINEAR);
 
-        SetTextureWrap(
-            terrainTexture,
-            TEXTURE_WRAP_REPEAT);
+        SetTextureWrap(terrainTexture, TEXTURE_WRAP_REPEAT);
 
-        SetMaterialTexture(
-            &terrainMaterial,
-            MATERIAL_MAP_DIFFUSE,
-            terrainTexture);
+        SetMaterialTexture(&terrainMaterial, MATERIAL_MAP_DIFFUSE, terrainTexture);
 
         terrainMaterial.maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
-    }
-    else
-    {
-        TraceLog(
-            LOG_WARNING,
-            "Terrain texture not found.");
+    } else {
+        TraceLog(LOG_WARNING, "Terrain texture not found.");
     }
 
-    terrainShader = LoadShader(
-        "assets/shaders/terrain.vs",
-        "assets/shaders/terrain.fs");
+    terrainShader = LoadShader("assets/shaders/terrain.vs", "assets/shaders/terrain.fs");
 
-    if (terrainShader.id > 0)
-    {
-        terrainShader.locs[SHADER_LOC_MATRIX_MODEL] =
-            GetShaderLocation(terrainShader, "matModel");
-
+    if (terrainShader.id > 0) {
+        terrainShader.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(terrainShader, "matModel");
+        terrainFogCameraLocation = GetShaderLocation(terrainShader, "fogCameraPosition");
+        terrainFogEnabledLocation = GetShaderLocation(terrainShader, "fogEnabled");
         terrainMaterial.shader = terrainShader;
-    }
-    else
-    {
+    } else {
         TraceLog(LOG_WARNING, "Shader de terreno indisponivel.");
     }
 
@@ -516,42 +391,31 @@ void WorldInit(void)
     TraceLog(LOG_INFO, "World initialized.");
 }
 
-void WorldUpdate(Vector3 playerPosition)
-{
+void WorldSetSnowstormFog(Vector3 cameraPosition, bool enabled) {
+    snowstormFogCameraPosition = cameraPosition;
+    snowstormFogEnabled = enabled;
+}
+
+void WorldUpdate(Vector3 playerPosition) {
     if (!worldReady)
         return;
 
-    int playerChunkX = (int)floorf(
-        playerPosition.x / (float)CHUNK_SIZE);
+    int playerChunkX = (int)floorf(playerPosition.x / (float)CHUNK_SIZE);
 
-    int playerChunkZ = (int)floorf(
-        playerPosition.z / (float)CHUNK_SIZE);
+    int playerChunkZ = (int)floorf(playerPosition.z / (float)CHUNK_SIZE);
 
-    for (int offsetX = -VIEW_RADIUS;
-         offsetX <= VIEW_RADIUS;
-         offsetX++)
-    {
-        for (int offsetZ = -VIEW_RADIUS;
-             offsetZ <= VIEW_RADIUS;
-             offsetZ++)
-        {
+    for (int offsetX = -VIEW_RADIUS; offsetX <= VIEW_RADIUS; offsetX++) {
+        for (int offsetZ = -VIEW_RADIUS; offsetZ <= VIEW_RADIUS; offsetZ++) {
             int chunkX = playerChunkX + offsetX;
             int chunkZ = playerChunkZ + offsetZ;
 
-            int slotX = PositiveModulo(
-                chunkX,
-                GRID_SIZE);
+            int slotX = PositiveModulo(chunkX, GRID_SIZE);
 
-            int slotZ = PositiveModulo(
-                chunkZ,
-                GRID_SIZE);
+            int slotZ = PositiveModulo(chunkZ, GRID_SIZE);
 
             TerrainChunk *chunk = &chunks[slotX][slotZ];
 
-            if (chunk->loaded &&
-                chunk->chunkX == chunkX &&
-                chunk->chunkZ == chunkZ)
-            {
+            if (chunk->loaded && chunk->chunkX == chunkX && chunk->chunkZ == chunkZ) {
                 continue;
             }
 
@@ -560,47 +424,52 @@ void WorldUpdate(Vector3 playerPosition)
     }
 }
 
-void WorldDraw(void)
-{
+void WorldDraw(void) {
     if (!worldReady)
         return;
 
-    for (int x = 0; x < GRID_SIZE; x++)
-    {
-        for (int z = 0; z < GRID_SIZE; z++)
-        {
+    float fogEnabled = snowstormFogEnabled ? 1.0f : 0.0f;
+    if (terrainFogCameraLocation >= 0)
+        SetShaderValue(terrainShader, terrainFogCameraLocation, &snowstormFogCameraPosition,
+                       SHADER_UNIFORM_VEC3);
+    if (terrainFogEnabledLocation >= 0)
+        SetShaderValue(terrainShader, terrainFogEnabledLocation, &fogEnabled, SHADER_UNIFORM_FLOAT);
+
+    for (int x = 0; x < GRID_SIZE; x++) {
+        for (int z = 0; z < GRID_SIZE; z++) {
             TerrainChunk *chunk = &chunks[x][z];
 
             if (!chunk->loaded)
                 continue;
 
-            Vector3 position = {
-                (float)(chunk->chunkX * CHUNK_SIZE),
-                0.0f,
-                (float)(chunk->chunkZ * CHUNK_SIZE)};
+            if (snowstormFogEnabled) {
+                float centerX = (float)(chunk->chunkX * CHUNK_SIZE) + CHUNK_SIZE * 0.5f;
+                float centerZ = (float)(chunk->chunkZ * CHUNK_SIZE) + CHUNK_SIZE * 0.5f;
+                float nearestX =
+                    fmaxf(fabsf(snowstormFogCameraPosition.x - centerX) - CHUNK_SIZE * 0.5f, 0.0f);
+                float nearestZ =
+                    fmaxf(fabsf(snowstormFogCameraPosition.z - centerZ) - CHUNK_SIZE * 0.5f, 0.0f);
+                if (nearestX * nearestX + nearestZ * nearestZ >
+                    SNOWSTORM_RENDER_DISTANCE * SNOWSTORM_RENDER_DISTANCE)
+                    continue;
+            }
 
-            Matrix transform = MatrixTranslate(
-                position.x,
-                position.y,
-                position.z);
+            Vector3 position = {(float)(chunk->chunkX * CHUNK_SIZE), 0.0f,
+                                (float)(chunk->chunkZ * CHUNK_SIZE)};
 
-            DrawMesh(
-                chunk->mesh,
-                terrainMaterial,
-                transform);
+            Matrix transform = MatrixTranslate(position.x, position.y, position.z);
+
+            DrawMesh(chunk->mesh, terrainMaterial, transform);
         }
     }
 }
 
-void WorldUnload(void)
-{
+void WorldUnload(void) {
     if (!worldReady)
         return;
 
-    for (int x = 0; x < GRID_SIZE; x++)
-    {
-        for (int z = 0; z < GRID_SIZE; z++)
-        {
+    for (int x = 0; x < GRID_SIZE; x++) {
+        for (int z = 0; z < GRID_SIZE; z++) {
             UnloadTerrainChunk(&chunks[x][z]);
         }
     }
@@ -614,6 +483,10 @@ void WorldUnload(void)
     terrainShader = (Shader){0};
     terrainHeightmap = (Image){0};
     terrainHeightmapReady = false;
+    snowstormFogCameraPosition = (Vector3){0};
+    snowstormFogEnabled = false;
+    terrainFogCameraLocation = -1;
+    terrainFogEnabledLocation = -1;
 
     worldReady = false;
 

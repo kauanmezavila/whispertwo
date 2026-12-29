@@ -1,6 +1,6 @@
+#include "player.h"
 #include "raylib.h"
 #include "raymath.h"
-#include "player.h"
 #include "world.h"
 
 #include <math.h>
@@ -13,8 +13,7 @@
 #define JUMP_SPEED 8.0f
 #define GRAVITY 22.0f
 
-void PlayerInit(Player *player)
-{
+void PlayerInit(Player *player) {
     player->camera.position = (Vector3){0, 2, 6};
     player->camera.target = (Vector3){0, 2, 5};
     player->camera.up = (Vector3){0, 1, 0};
@@ -28,15 +27,12 @@ void PlayerInit(Player *player)
     player->sprinting = false;
 }
 
-void PlayerUpdate(Player *player)
-{
+void PlayerUpdate(Player *player) {
     float deltaTime = GetFrameTime();
 
     Vector2 mouseDelta = GetMouseDelta();
-    Vector3 rotation = {
-        mouseDelta.x * MOUSE_SENSITIVITY * RAD2DEG,
-        mouseDelta.y * MOUSE_SENSITIVITY * RAD2DEG,
-        0.0f};
+    Vector3 rotation = {mouseDelta.x * MOUSE_SENSITIVITY * RAD2DEG,
+                        mouseDelta.y * MOUSE_SENSITIVITY * RAD2DEG, 0.0f};
     UpdateCameraPro(&player->camera, (Vector3){0}, rotation, 0.0f);
 
     Vector2 input = {0};
@@ -53,65 +49,47 @@ void PlayerUpdate(Player *player)
         input = Vector2Normalize(input);
 
     float targetSpeed = player->speed;
-    player->sprinting = Vector2LengthSqr(input) > 0.0f &&
-                        (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT));
+    player->sprinting =
+        Vector2LengthSqr(input) > 0.0f && (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT));
     if (player->sprinting)
         targetSpeed *= SPRINT_MULTIPLIER;
 
-    Vector2 desiredVelocity = {
-        input.y * targetSpeed,
-        input.x * targetSpeed};
+    Vector2 desiredVelocity = {input.y * targetSpeed, input.x * targetSpeed};
 
-    float response = Vector2LengthSqr(input) > 0.0f
-                         ? MOVE_ACCELERATION
-                         : MOVE_FRICTION;
+    float response = Vector2LengthSqr(input) > 0.0f ? MOVE_ACCELERATION : MOVE_FRICTION;
     float blend = 1.0f - expf(-response * deltaTime);
     player->velocity = Vector2Lerp(player->velocity, desiredVelocity, blend);
 
-    Vector3 movement = {
-        player->velocity.x * deltaTime,
-        player->velocity.y * deltaTime,
-        0.0f};
+    Vector3 movement = {player->velocity.x * deltaTime, player->velocity.y * deltaTime, 0.0f};
     UpdateCameraPro(&player->camera, movement, (Vector3){0}, 0.0f);
 
-    float groundHeight = WorldGetHeight(
-        player->camera.position.x,
-        player->camera.position.z);
+    float groundHeight = WorldGetHeight(player->camera.position.x, player->camera.position.z);
     float floorHeight = groundHeight + PLAYER_EYE_HEIGHT;
     float previousCameraY = player->camera.position.y;
 
-    if (player->camera.position.y <= floorHeight &&
-        player->verticalVelocity <= 0.0f)
-    {
+    if (player->camera.position.y <= floorHeight && player->verticalVelocity <= 0.0f) {
         player->camera.position.y = floorHeight;
         player->verticalVelocity = 0.0f;
         player->grounded = true;
-    }
-    else
-    {
+    } else {
         player->grounded = false;
     }
 
-    if (player->grounded && IsKeyPressed(KEY_SPACE))
-    {
+    if (player->grounded && IsKeyPressed(KEY_SPACE)) {
         player->verticalVelocity = JUMP_SPEED;
         player->grounded = false;
     }
 
-    if (!player->grounded)
-    {
+    if (!player->grounded) {
         player->verticalVelocity -= GRAVITY * deltaTime;
-        player->camera.position.y +=
-            player->verticalVelocity * deltaTime;
+        player->camera.position.y += player->verticalVelocity * deltaTime;
 
-        if (player->camera.position.y <= floorHeight)
-        {
+        if (player->camera.position.y <= floorHeight) {
             player->camera.position.y = floorHeight;
             player->verticalVelocity = 0.0f;
             player->grounded = true;
         }
     }
 
-    player->camera.target.y +=
-        player->camera.position.y - previousCameraY;
+    player->camera.target.y += player->camera.position.y - previousCameraY;
 }
