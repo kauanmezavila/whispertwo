@@ -227,8 +227,9 @@ static void TurnCameraToward(Camera3D *camera, Vector3 target, float deltaTime) 
 }
 
 static void DrawAscensionEnding(const Ascension *ascension, int viewportWidth, int viewportHeight) {
-    static const char *lines[] = {"The end.", "Wait...", "Jst kidding, is really the end.", "Or no?"};
-    static const float cutTimes[] = {0.0f, 2.5f, 5.0f, 7.0f};
+    static const char *lines[] = {"The end.", "Wait...", "Just kidding, is really the end.",
+                                  "Or no?"};
+    static const float cutTimes[] = {0.0f, 2.5f, 5.0f, 10.0f};
     float elapsed = ascension->endingElapsed;
     int lineIndex = 0;
     for (int i = 1; i < 4; i++)
@@ -399,25 +400,26 @@ int main(void) {
     int enemyCounter = 0;
     int enemyCounterCache = 0;
     static const char *enemyCounterDialogues[] = {
-        "[DEV_XXX]",
+        "[You was not suposed to see this]",
         "Wait, where is that machine gun that i was holding?!?",
         "What was that? I remenber those days...",
         "Damn, those voices keeping in my head...",
         "Wait the sun is normal...? Like, now it IS a sun...",
         "Like, before here, it was after the clouds, not before and he 'ate' me...",
-        "Well, if i am right, i need to kill 20 of those things to trigger the strange thing...",
-        "What is the purpose of this place?",
+        "Well, if i am right, i need to kill more 14 of those things",
+        "What is the purpose of this place? Maybe a purgatory?",
         "I mean, i heard the strange voice talking to me that i was my own enemy...",
         "Actually this place looks like a kid drawn...",
         "The hills, the sky... looks like that kid make that",
         "And those creatures, wait i remenber... oh no",
         "In my last mission, that family had a kid with room full of drawns with creatures",
         "Those creatures just look like the ones on the kid's drawn...",
-        "The kid want a revenge because i killed her family?...",
-        "Man this need to be just a bad dream, i only followed orders and got bad people",
+        "The kid want a revenge because i killed her family?... Makes sense...",
+        "I mean, besides i was a mercenary, i only got bad people...",
         "Bad people that, like, was chased by goverments...",
         "But, that kid, that now i remenber being a girl haved some like 'witchs' in her family...",
         "Man, i am starting to think some strange things...",
+        "HU? What is that voice??",
         "Here we go- wait, i can't see anything!?"};
     HazePhase hazePhase = HAZE_PHASE_WAITING;
     double hazePhaseStartTime = 0.0;
@@ -435,10 +437,10 @@ int main(void) {
         if (IsKeyPressed(KEY_F11))
             ToggleFullscreen();
 
+        // Debug, remenber to remove
         if (IsKeyPressed(KEY_Y))
             enemyCounter += 1;
 
-        // Debug, remenber to remove
         if (IsKeyPressed(KEY_H) && !showMenu && !playerDead && !introNarrationActive &&
             postKillVideoPhase == VIDEO_SEQUENCE_IDLE && hazePhase == HAZE_PHASE_WAITING) {
             hazePreludeTrack = &musicHazePrelude;
@@ -456,7 +458,6 @@ int main(void) {
             say("Oh, no......");
         }
 
-        // Debug cheat: jump straight to the last ten seconds of the haze.
         if (IsKeyPressed(KEY_J) && !showMenu && !playerDead && !introNarrationActive &&
             postKillVideoPhase == VIDEO_SEQUENCE_IDLE &&
             (hazePhase == HAZE_PHASE_PRELUDE || hazePhase == HAZE_PHASE_FRENZY)) {
@@ -683,6 +684,10 @@ int main(void) {
 
             if (tick == 1) {
                 say("What just happened? Why is snowing? Who was that?");
+            }
+
+            if (tick == 9999999999) {
+                say("Why i am so much time here? I need to come back to my life");
             }
 
             while (!secondKillVideoPending && enemyCounterCache < enemyCounter) {

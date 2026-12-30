@@ -1,20 +1,26 @@
 <div align="center">
-  <h1>Whispers</h1>
-  <p>Some of your sins just whispers at your ears every night</p>
+  <h1>Whispers 2</h1>
+  <p>The end. Or not?</p>
   <img src="assets/banner.png">
 </div>
 
 # Story
 
-A man is recording an audio about the whispers that he hears every night since he was a kid, suddenly someone
-broke into his house an of nowhere he falls in a strange place with green infinite hills, strange creatures, a
-really suspicious "sun" and his gun. He don't know much, but he can fell that whoever this place is, it hates him.
+After surviving whatever this place is and being ate by the sun, you wake up hearing a strange voice... then you
+notice that now is snowing. Besides that, you do what you do best: "clean up trash". What waits you this time?
+
+> "Humans are like the water, they have phases. In certain phases, they rise to the skies; in others, they fall,
+> but fall in just some beautiful way that for the others watching it can be a magic moment." ~ Wise Chinese Monkey
 
 # Jogability
 
-Kills monsters, your first objective is to kill 20 before a MASSIVE raid with two phases where the first one plays
+Basically, your first objective is to kill 20, before it, a MASSIVE raid with two phases where the first one plays
 one music, more monsters spawns and you use only the pistol; the second one plays other music, a LOT of monsters
-follow you and you use a machine gun.
+follow you and you use a machine gun. But now, theres a catch: a massice snow storm starts in the raid in a point
+that you can't see anything.
+
+The story is developed in the step that you kill the monsters, when you kill a monster the main character can say
+something, a memory can flash, or even **she** can say something, only remenber: the game is FULL of easter eggs.
 
 <div align="center">
     <img src="assets/Whispers_keyboard.png">
@@ -24,6 +30,8 @@ follow you and you use a machine gun.
 
 Developer: [Kauan M.](https://github.com/kauanmezavila)
 
+Thats it!
+
 # License
 
-[MIT License](https://github.com/kauanmezavila/whispers/blob/main/LICENSE)
+This project was builded under the [MIT License](https://github.com/kauanmezavila/whispertwo/blob/main/LICENSE)
