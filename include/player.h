@@ -6,6 +6,7 @@
 typedef struct {
     Camera3D camera;
     float speed;
+    float eyeHeight;
     Vector2 velocity;
     float verticalVelocity;
     bool grounded;

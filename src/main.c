@@ -133,7 +133,6 @@ static void DrawVisionFrame(RenderTexture2D target, Texture2D texture, Shader sh
 #define HAZE_FRENZY_MAX_DURATION 137.0
 #define HAZE_COOLDOWN_DURATION 30.0
 #define HAZE_CALM_DURATION 5.0
-#define PLAYER_EYE_HEIGHT 1.4f
 
 typedef enum HazePhase {
     HAZE_PHASE_WAITING = 0,
@@ -249,7 +248,7 @@ static void DrawAscensionEnding(const Ascension *ascension, int viewportWidth, i
 
 static void DrawDashIndicator(int screenWidth, int screenHeight) {
     float scale = fmaxf(0.75f, fminf((float)screenWidth / 1280.0f, (float)screenHeight / 720.0f));
-    float x = 46.0f * scale;
+    float x = 80.0f * scale;
     float y = (float)screenHeight - 82.0f * scale;
     float triangleWidth = 25.0f * scale;
     float triangleHeight = 36.0f * scale;
@@ -398,6 +397,7 @@ int main(void) {
     bool narrationVoice2Played = false;
 
     int enemyCounter = 0;
+    int enemyCounterSec = 0;
     int enemyCounterCache = 0;
     static const char *enemyCounterDialogues[] = {
         "[You was not suposed to see this]",
@@ -432,14 +432,54 @@ int main(void) {
     int tick = 0;
     float tickAccumulator = 0.0f;
 
+    int second = 0;
+    double startTime = GetTime();
+
+    int progress = 0;
+
+    int progressBonus = 0;
+    bool bonusOneApplied = false;
+
+    int fillHeat = 0;
+
     bool specialTrigger = false;
+
+    int screenH = gameTarget.texture.height;
+
+    int barW = 30;
+    int barH = 300;
+    int barX = 20;
+    int barY = 0;
+    int fillH = 0;
+
+    int progressBef = 0;
+    int progressAft = 0;
+
+    Color progressColor = RED;
     while (running && !WindowShouldClose()) {
         if (IsKeyPressed(KEY_F11))
             ToggleFullscreen();
 
+        if (IsKeyPressedRepeat(KEY_E))
+            fillHeat += 1;
+
+        if (fillHeat >= 20) {
+            progress += 10;
+            fillHeat = 0;
+            player.eyeHeight = 0.8f;
+        }
+
+        if (IsKeyReleased(KEY_E)) {
+            fillHeat = 0;
+            player.eyeHeight = 1.4f;
+        }
+
         // Debug, remenber to remove
         if (IsKeyPressed(KEY_Y))
             enemyCounter += 1;
+
+        if (IsKeyPressed(KEY_U))
+            progress -= 30;
 
         if (IsKeyPressed(KEY_H) && !showMenu && !playerDead && !introNarrationActive &&
             postKillVideoPhase == VIDEO_SEQUENCE_IDLE && hazePhase == HAZE_PHASE_WAITING) {
@@ -497,11 +537,15 @@ int main(void) {
                 StopAllAudio();
                 showMenu = false;
                 narrationVoice2Played = false;
+                player.eyeHeight = 1.4f;
                 tick = 0;
+                second = 0;
                 tickAccumulator = 0.0f;
                 hazePhase = HAZE_PHASE_WAITING;
                 hazePhaseStartTime = 0.0;
                 enemyCounterCache = 0;
+                enemyCounterSec = 0;
+                progress = 360;
                 ClearSayQueue();
                 DisableCursor();
                 Vector3 forward =
@@ -509,7 +553,7 @@ int main(void) {
                 float spawnX = 0.0f;
                 float spawnZ = 6.0f;
                 player.camera.position =
-                    (Vector3){spawnX, WorldGetHeight(spawnX, spawnZ) + PLAYER_EYE_HEIGHT, spawnZ};
+                    (Vector3){spawnX, WorldGetHeight(spawnX, spawnZ) + player.eyeHeight, spawnZ};
                 player.camera.target =
                     Vector3Add(player.camera.position, Vector3Scale(forward, 4.0f));
                 player.velocity = (Vector2){0};
@@ -690,6 +734,39 @@ int main(void) {
                 say("Why i am so much time here? I need to come back to my life");
             }
 
+            if (player.sprinting && !bonusOneApplied) {
+                progressBonus = 4;
+                bonusOneApplied = true;
+            }
+
+            if (!player.sprinting && bonusOneApplied) {
+                progressBonus = 0;
+                bonusOneApplied = false;
+            }
+
+            if (GetTime() - startTime >= 1.0) {
+                second++;
+                startTime += 1.0;
+
+                progress -= 4 + progressBonus;
+            }
+
+            if (enemyCounterSec < enemyCounter) {
+                progress += 30;
+            }
+
+            if (progress > 310) {
+                progressColor = RED;
+            } else if (progress > 250) {
+                progressColor = ORANGE;
+            } else if (progress > 200) {
+                progressColor = YELLOW;
+            } else if (progress > 150) {
+                progressColor = BLUE;
+            } else {
+                progressColor = WHITE;
+            }
+
             while (!secondKillVideoPending && enemyCounterCache < enemyCounter) {
                 enemyCounterCache++;
                 int dialogueIndex = enemyCounterCache;
@@ -732,6 +809,7 @@ int main(void) {
                 weapon.reloadTrigger = false;
             }
 
+            enemyCounterSec = enemyCounter;
             for (int i = 0; i < EnemySystemCapacity(); i++) {
                 unsigned int events = EnemyConsumeEvents(&enemies, i);
                 if (events & ENEMY_EVENT_DIED) {
@@ -777,6 +855,41 @@ int main(void) {
                         deathTimeLocation = GetShaderLocation(deathShader, "time");
                     break;
                 }
+            }
+
+            if (!playerDead && progress <= 0) {
+                playerDead = true;
+                playerDeathCounter++;
+                playerDeathTime = GetTime();
+                SwitchMusic(&currentMusic, &musicDeath);
+                if (playerDeathCounter == 1)
+                    say("[WHISPERING VOICE]: Try press SHIFT next time. Just like the other "
+                        "time");
+                if (playerDeathCounter == 2)
+                    say("[WHISPERING VOICE]: You tryed to press SHIFT?. Is just like the other "
+                        "time");
+                if (playerDeathCounter == 3)
+                    say("[WHISPERING VOICE]: You know that you have a gun, right? How you "
+                        "maked it the other time?");
+                if (playerDeathCounter == 4)
+                    say("[WHISPERING VOICE]: Don't run backwards, only forwards. You know");
+                if (playerDeathCounter == 5)
+                    say("[WHISPERING VOICE]: I will be quiet now, give your best.");
+                if (playerDeathCounter == 12)
+                    say("[WHISPERING VOICE]: Are you okay?");
+                if (playerDeathCounter == 50)
+                    say("[WHISPERING VOICE]: what...?");
+                if (playerDeathCounter == 67)
+                    say("[WHISPERING VOICE]: 67?! Is proposital??");
+                if (playerDeathCounter == 1000)
+                    say("[WHISPERING VOICE]: I don't know HOW you achieve that, but, thanks "
+                        "for playing that much :).");
+                deathShader = LoadShader(0, "assets/shaders/death.fs");
+                if (deathShader.id == 0)
+                    TraceLog(LOG_WARNING,
+                             "Death shader failed to load; showing the scene without its filter.");
+                else
+                    deathTimeLocation = GetShaderLocation(deathShader, "time");
             }
 
             if (!playerDead && enemyCounter >= 19 && !narrationVoice2Played) {
@@ -1018,6 +1131,27 @@ int main(void) {
             DrawFPS(gameTarget.texture.width - 82, 20);
             DrawCircle(gameTarget.texture.width / 2, gameTarget.texture.height / 2, 2.0f,
                        (Color){245, 242, 224, 190});
+
+            barY = screenH - barH - 20;
+
+            if (progress > 360) {
+                progress = 360;
+            }
+
+            fillH = (int)(barH * progress / 360);
+
+            progressBef = progress / 10;
+            progressAft = progress % 10;
+
+            DrawRectangle(barX - 4, barY - 4, barW + 8, barH + 8, (Color){0, 0, 0, 160});
+
+            DrawRectangle(barX, barY, barW, barH, (Color){255, 255, 255, 60});
+
+            DrawRectangle(barX, barY + barH - fillH, barW, fillH, progressColor);
+
+            DrawText(TextFormat("%d.%d C°", progressBef, progressAft), barX - 5, barY - 28, 20,
+                     RAYWHITE);
+
             if (!playerDead && player.sprinting)
                 DrawDashIndicator(gameTarget.texture.width, gameTarget.texture.height);
         }

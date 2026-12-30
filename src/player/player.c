@@ -5,7 +5,6 @@
 
 #include <math.h>
 
-#define PLAYER_EYE_HEIGHT 1.4f
 #define SPRINT_MULTIPLIER 5.0f
 #define MOVE_ACCELERATION 7.0f
 #define MOVE_FRICTION 5.0f
@@ -21,6 +20,7 @@ void PlayerInit(Player *player) {
     player->camera.projection = CAMERA_PERSPECTIVE;
 
     player->speed = 5.0f;
+    player->eyeHeight = 1.4f;
     player->velocity = (Vector2){0};
     player->verticalVelocity = 0.0f;
     player->grounded = true;
@@ -44,6 +44,10 @@ void PlayerUpdate(Player *player) {
         input.x += 1.0f;
     if (IsKeyDown(KEY_A))
         input.x -= 1.0f;
+    if (IsKeyDown(KEY_E)) {
+        player->velocity = (Vector2){0};
+        player->sprinting = false;
+    }
 
     if (Vector2LengthSqr(input) > 0.0f)
         input = Vector2Normalize(input);
@@ -64,7 +68,7 @@ void PlayerUpdate(Player *player) {
     UpdateCameraPro(&player->camera, movement, (Vector3){0}, 0.0f);
 
     float groundHeight = WorldGetHeight(player->camera.position.x, player->camera.position.z);
-    float floorHeight = groundHeight + PLAYER_EYE_HEIGHT;
+    float floorHeight = groundHeight + player->eyeHeight;
     float previousCameraY = player->camera.position.y;
 
     if (player->camera.position.y <= floorHeight && player->verticalVelocity <= 0.0f) {

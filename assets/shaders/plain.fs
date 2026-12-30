@@ -49,40 +49,38 @@ void main()
 
     float distortion = sin(
         curvedUV.y * 90.0 + time * 8.0
-    ) * 0.0008;
+    ) * 0.0005;
 
     distortion += sin(
         curvedUV.y * 17.0 - time * 3.0
-    ) * 0.0005;
+    ) * 0.0003;
 
     float tracking = step(
-        0.995,
+        0.997,
         sin(curvedUV.y * 12.0 + time * 2.0) * 0.5 + 0.5
     );
 
-    distortion += tracking * 0.005;
+    distortion += tracking * 0.001;
 
     vec2 distortedUV = curvedUV;
     distortedUV.x += distortion;
 
-    float chroma = 0.0015 + intensity * 0.002;
+    // Aberração cromática reduzida
+    float chroma = 0.0005 + intensity * 0.0008;
+
+    vec4 sampled = texture(texture0, distortedUV);
 
     float r = texture(
         texture0,
         distortedUV + vec2(chroma, 0.0)
     ).r;
 
-    float g = texture(
-        texture0,
-        distortedUV
-    ).g;
+    float g = sampled.g;
 
     float b = texture(
         texture0,
         distortedUV - vec2(chroma, 0.0)
     ).b;
-
-    vec4 original = texture(texture0, uv);
 
     vec3 color = vec3(r, g, b);
 
@@ -132,11 +130,11 @@ void main()
     );
 
     color += intensity * 0.005;
-    
+
     color = clamp(color, 0.0, 1.0);
 
     finalColor = vec4(
         color,
-        original.a * border
+        sampled.a * border
     ) * fragColor;
 }
