@@ -16,8 +16,11 @@ notice that now is snowing. Besides that, you do what you do best: "clean up tra
 
 Basically, your first objective is to kill 20, before it, a MASSIVE raid with two phases where the first one plays
 one music, more monsters spawns and you use only the pistol; the second one plays other music, a LOT of monsters
-follow you and you use a machine gun. But now, theres a catch: a massice snow storm starts in the raid in a point
-that you can't see anything.
+follow you and you use a machine gun. But now, theres two catchs: you is in the winter with not the apropriate cloths
+so every second you lose more and more heat (and dashing accelerates not only your moves, but the freezing too!), the
+only way to revover the heat is 1. killing monsters or 2. crounching, but you not be able to move really well; th en, a
+massive snow storm starts in the raid in a point that you can't see anything and the freezing status increase a lot, so
+be careful!
 
 The story is developed in the step that you kill the monsters, when you kill a monster the main character can say
 something, a memory can flash, or even **she** can say something, only remenber: the game is FULL of easter eggs.

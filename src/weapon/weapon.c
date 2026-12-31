@@ -20,7 +20,7 @@
 #define MACHINE_GUN_MAGAZINE 10000
 #define MACHINE_GUN_RESERVE 100000
 #define MACHINE_GUN_DAMAGE 16.0f
-#define MACHINE_GUN_FIRE_INTERVAL 0.070f
+#define MACHINE_GUN_FIRE_INTERVAL 0.075f
 
 static Texture2D LoadSpriteTexture(const char *path) {
     Image image = LoadImage(path);

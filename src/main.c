@@ -210,7 +210,9 @@ static Texture2D ApplyPlainShader(Shader shader, RenderTexture2D target, Texture
     BeginTextureMode(target);
     ClearBackground(BLACK);
     BeginShaderMode(shader);
-    DrawTextureRec(source, sourceRect, (Vector2){0, 0}, WHITE);
+    DrawTexturePro(source, sourceRect,
+                   (Rectangle){0, 0, (float)target.texture.width, (float)target.texture.height},
+                   (Vector2){0, 0}, 0.0f, WHITE);
     EndShaderMode();
     EndTextureMode();
     return target.texture;
@@ -296,6 +298,8 @@ int main(void) {
     Shader videoVisionShader = LoadShader(0, "assets/shaders/video_vision.fs");
     Shader dashShader = LoadShader(0, "assets/shaders/dash.fs");
     Shader plainShader = LoadShader(0, "assets/shaders/plain.fs");
+    Shader freezeShader = LoadShader(0, "assets/shaders/freeze.fs");
+
     Ascension ascension;
     InitAscension(&ascension);
     int deathTimeLocation = -1;
@@ -311,6 +315,9 @@ int main(void) {
     int plainTimeLocation = -1;
     int plainProgressLocation = -1;
     int plainDirectionLocation = -1;
+    int freezeLocation = -1;
+    int freezeTimeLocation = -1;
+
     if (hazeShader.id > 0) {
         hazeTimeLocation = GetShaderLocation(hazeShader, "uTime");
         hazeIntensityLocation = GetShaderLocation(hazeShader, "uIntensity");
@@ -340,6 +347,12 @@ int main(void) {
     } else {
         TraceLog(LOG_WARNING, "Plain camera shader failed to load.");
     }
+    if (freezeShader.id > 0) {
+        freezeLocation = GetShaderLocation(freezeShader, "freezeAmount");
+        freezeTimeLocation = GetShaderLocation(freezeShader, "time");
+    } else {
+        TraceLog(LOG_WARNING, "Freeza shader failed to load.");
+    }
     CloudUniforms uniforms = {GetShaderLocation(cloudShader, "time"),
                               GetShaderLocation(cloudShader, "cameraPosition"),
                               GetShaderLocation(cloudShader, "cameraForward"),
@@ -359,6 +372,8 @@ int main(void) {
     SetTextureFilter(skyTarget.texture, TEXTURE_FILTER_BILINEAR);
     RenderTexture2D gameTarget = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
     RenderTexture2D cameraTarget = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
+    RenderTexture2D freezeTarget = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
+    SetTextureFilter(freezeTarget.texture, TEXTURE_FILTER_BILINEAR);
     RenderTexture2D videoSceneSnapshot = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
 
     Player player;
@@ -402,10 +417,10 @@ int main(void) {
     static const char *enemyCounterDialogues[] = {
         "[You was not suposed to see this]",
         "Wait, where is that machine gun that i was holding?!?",
-        "What was that? I remenber those days...",
+        "What was that? I remenber those days... And its cold...",
         "Damn, those voices keeping in my head...",
-        "Wait the sun is normal...? Like, now it IS a sun...",
-        "Like, before here, it was after the clouds, not before and he 'ate' me...",
+        "Wait the sun is different...? Like, now it IS a sun...",
+        "Like, before here, it was after the clouds, not before. And he 'ate' me...",
         "Well, if i am right, i need to kill more 14 of those things",
         "What is the purpose of this place? Maybe a purgatory?",
         "I mean, i heard the strange voice talking to me that i was my own enemy...",
@@ -476,7 +491,7 @@ int main(void) {
 
         // Debug, remenber to remove
         if (IsKeyPressed(KEY_Y))
-            enemyCounter += 1;
+            enemyCounter += 67;
 
         if (IsKeyPressed(KEY_U))
             progress -= 30;
@@ -541,6 +556,7 @@ int main(void) {
                 tick = 0;
                 second = 0;
                 tickAccumulator = 0.0f;
+                progressBonus = 0;
                 hazePhase = HAZE_PHASE_WAITING;
                 hazePhaseStartTime = 0.0;
                 enemyCounterCache = 0;
@@ -767,6 +783,9 @@ int main(void) {
                 progressColor = WHITE;
             }
 
+            if (enemyCounter == 67)
+                PlayAudio("assets/audio/easter.mp3");
+
             while (!secondKillVideoPending && enemyCounterCache < enemyCounter) {
                 enemyCounterCache++;
                 int dialogueIndex = enemyCounterCache;
@@ -828,7 +847,8 @@ int main(void) {
                         say("[WHISPERING VOICE]: Try press SHIFT next time. Just like the other "
                             "time");
                     if (playerDeathCounter == 2)
-                        say("[WHISPERING VOICE]: You tryed to press SHIFT?. Is just like the other "
+                        say("[WHISPERING VOICE]: Kill monsters and not froze. Is not just like the "
+                            "other "
                             "time");
                     if (playerDeathCounter == 3)
                         say("[WHISPERING VOICE]: You know that you have a gun, right? How you "
@@ -837,6 +857,8 @@ int main(void) {
                         say("[WHISPERING VOICE]: Don't run backwards, only forwards. You know");
                     if (playerDeathCounter == 5)
                         say("[WHISPERING VOICE]: I will be quiet now, give your best.");
+                    if (playerDeathCounter == 6)
+                        say("[WHISPERING VOICE]: Or press E to not froze, works too.");
                     if (playerDeathCounter == 12)
                         say("[WHISPERING VOICE]: Are you okay?");
                     if (playerDeathCounter == 50)
@@ -866,7 +888,8 @@ int main(void) {
                     say("[WHISPERING VOICE]: Try press SHIFT next time. Just like the other "
                         "time");
                 if (playerDeathCounter == 2)
-                    say("[WHISPERING VOICE]: You tryed to press SHIFT?. Is just like the other "
+                    say("[WHISPERING VOICE]: Kill monsters and not froze. Is not just like the "
+                        "other "
                         "time");
                 if (playerDeathCounter == 3)
                     say("[WHISPERING VOICE]: You know that you have a gun, right? How you "
@@ -875,13 +898,15 @@ int main(void) {
                     say("[WHISPERING VOICE]: Don't run backwards, only forwards. You know");
                 if (playerDeathCounter == 5)
                     say("[WHISPERING VOICE]: I will be quiet now, give your best.");
+                if (playerDeathCounter == 6)
+                    say("[WHISPERING VOICE]: Or press E to not froze, works too.");
                 if (playerDeathCounter == 12)
                     say("[WHISPERING VOICE]: Are you okay?");
                 if (playerDeathCounter == 50)
                     say("[WHISPERING VOICE]: what...?");
                 if (playerDeathCounter == 67)
                     say("[WHISPERING VOICE]: 67?! Is proposital??");
-                if (playerDeathCounter == 1000)
+                if (playerDeathCounter == 100)
                     say("[WHISPERING VOICE]: I don't know HOW you achieve that, but, thanks "
                         "for playing that much :).");
                 deathShader = LoadShader(0, "assets/shaders/death.fs");
@@ -930,6 +955,7 @@ int main(void) {
                 EnemySystemSetFrenzy(&enemies, true);
                 PlayAudio("assets/audio/narration-voice-3.mp3");
                 say("Haha here are you.");
+                progressBonus += 4;
             }
         }
 
@@ -977,7 +1003,7 @@ int main(void) {
         }
 
         bool returnToMenu = (playerDead && GetTime() - playerDeathTime >= 5.0) ||
-                            (ascension.completed && ascension.endingElapsed >= 10.0f);
+                            (ascension.completed && ascension.endingElapsed >= 12.5f);
         if (returnToMenu) {
             StopAllAudio();
             if (systemsReady) {
@@ -1124,10 +1150,9 @@ int main(void) {
                      quitHovered ? (Color){20, 25, 24, 255} : RAYWHITE);
         } else {
             WeaponDrawHUD(&weapon, gameTarget.texture.width, gameTarget.texture.height);
-            DrawRectangleRounded((Rectangle){16, 16, 465, 58}, 0.25f, 8, (Color){25, 38, 42, 175});
-            DrawText("- You know what to do", 30, 23, 20, (Color){238, 231, 206, 255});
-            DrawText(TextFormat("%02i / 20", enemyCounter), 30, 49, 15,
-                     (Color){220, 226, 219, 255});
+            DrawRectangleRounded((Rectangle){16, 16, 110, 31}, 0.25f, 8, (Color){25, 38, 42, 175});
+            DrawText(TextFormat("%03i / 20", enemyCounter), 27, 23, 20,
+                     (Color){238, 231, 206, 255});
             DrawFPS(gameTarget.texture.width - 82, 20);
             DrawCircle(gameTarget.texture.width / 2, gameTarget.texture.height / 2, 2.0f,
                        (Color){245, 242, 224, 190});
@@ -1157,8 +1182,31 @@ int main(void) {
         }
         EndTextureMode();
 
+        float freezeAmount = (!showMenu && !playerDead) ? 1.0f - ((float)progress / 360.0f) : 0.0f;
+        freezeAmount = fmaxf(0.0f, fminf(1.0f, freezeAmount));
+        Texture2D postProcessSource = gameTarget.texture;
+        if (!showMenu && !playerDead && freezeShader.id > 0 && freezeAmount > 0.001f) {
+            float freezeTime = (float)GetTime();
+            if (freezeLocation >= 0)
+                SetShaderValue(freezeShader, freezeLocation, &freezeAmount, SHADER_UNIFORM_FLOAT);
+            if (freezeTimeLocation >= 0)
+                SetShaderValue(freezeShader, freezeTimeLocation, &freezeTime, SHADER_UNIFORM_FLOAT);
+
+            BeginTextureMode(freezeTarget);
+            BeginShaderMode(freezeShader);
+            DrawTexturePro(gameTarget.texture,
+                           (Rectangle){0, 0, (float)gameTarget.texture.width,
+                                       -(float)gameTarget.texture.height},
+                           (Rectangle){0, 0, (float)freezeTarget.texture.width,
+                                       (float)freezeTarget.texture.height},
+                           (Vector2){0, 0}, 0.0f, WHITE);
+            EndShaderMode();
+            EndTextureMode();
+            postProcessSource = freezeTarget.texture;
+        }
+
         Texture2D cameraTexture =
-            ApplyPlainShader(plainShader, cameraTarget, gameTarget.texture, plainTimeLocation,
+            ApplyPlainShader(plainShader, cameraTarget, postProcessSource, plainTimeLocation,
                              plainProgressLocation, plainDirectionLocation);
 
         ClearBackground(BLACK);
@@ -1253,6 +1301,7 @@ int main(void) {
     UnloadRenderTexture(skyTarget);
     UnloadRenderTexture(gameTarget);
     UnloadRenderTexture(cameraTarget);
+    UnloadRenderTexture(freezeTarget);
     UnloadRenderTexture(videoSceneSnapshot);
     if (deathShader.id > 0)
         UnloadShader(deathShader);
@@ -1266,6 +1315,8 @@ int main(void) {
         UnloadShader(plainShader);
     if (cloudShader.id > 0)
         UnloadShader(cloudShader);
+    if (freezeShader.id > 0)
+        UnloadShader(freezeShader);
     UnloadAscension(&ascension);
     UnloadAudioCache();
     UnloadMusicStream(musicAmbient);
